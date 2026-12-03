@@ -58,6 +58,11 @@ Append concise single-line JSON records (`D-1..D-N`) using the simplified **4-st
 - `deferred` — explicitly pushed to follow-up scope (earns zero acceptance criteria).
 - `open` — unresolved question or Tier 0 conflict fork (surfaces in `## Open Callouts`).
 
+**Attribution**: `author.role` names who *made* the choice, not who approved the result.
+- `"person"` only when the person chose, required, or changed that specific point (quote their words in `comments`).
+- `"coding_agent"` for choices the agent proposed or made on its own, including ones the person then accepted with general approval ("looks good", "ship it"). Record that approval in `comments`; it does not move the credit.
+- When the session doesn't show who chose, credit the agent and say so in `resolution`.
+
 Attach optional high-signal fields whenever present:
 - `"rejected": ["Option B: ... (reason rejected)"]` — promotes critical taboos to Tier 0 `## Anti-Specs`.
 - `"pins": [{"input": "...", "expected": "..."}]` — captures concrete distinguishing examples settled during user review.
