@@ -16,6 +16,8 @@ const SYNC_GROUPS: SyncGroup[] = [
 		targets: [
 			path.join(REPO_ROOT, "skills", "spec-verify", "scripts", "check-specs.ts"),
 			path.join(REPO_ROOT, "skills", "spec-view", "scripts", "check-specs.ts"),
+			path.join(REPO_ROOT, "skills", "spec-package", "scripts", "check-specs.ts"),
+			path.join(REPO_ROOT, "skills", "spec-reify", "scripts", "check-specs.ts"),
 		],
 	},
 	{

@@ -17,6 +17,7 @@ Select the ground-truth mode that fits the workspace:
 
 - **Brownfield Mode (`--from-diff`, default when source code is retained)**: the repository codebase and `git diff` = ground truth for *what* currently runs (including unchanged inherited public interfaces); session transcript & PR commentary = ground truth for *why* it looks that way.
 - **Trace-First Mode (`--from-trace`, disposable-code / spike mode)**: distills directly from PR commentary, alignment spikes, and runtime 5% escalations with **no requirement to retain source code**. Never invent behavioral claims or wire formats beyond what traces or verified fixtures establish; record unresolved contract details as `open` decisions + `## Open Callouts`.
+- **Composed Workspace Mode (auto-detected when `REIFICATION_PLAN.md` or `specs/*/` exists in `$PWD`)**: treats `specs/*/` as **read-only upstream inputs** (never edits them), and reads `REIFICATION_PLAN.md`, existing `docs/decisions.jsonl` (preserving `R-*` / `supersedes` records), build manifests, source code, and Pi sessions to synthesize **one unified `docs/` + `SPEC_BUNDLE.md`** preserving all upstream Tier 0/1 contracts and consolidating shared toolchain assumptions into one Tier 2 pack. Excludes runtime state/scratch files (e.g. `.agora`, `.pi/`, temp/log artifacts) and asks the human in one line if any unreferenced top-level directories outside the build manifests (such as demo output) should be excluded. During OGIS grilling, specifically asks whether to preserve per-entrypoint boundary quirks or normalize them into canonical rules, and whether to fold in operational lessons from the session logs.
 
 Enforce these three Mutation Tier boundaries on every run:
 
@@ -40,12 +41,13 @@ Run this skill's bundled validator (`scripts/check-specs.ts` alongside this `SKI
    node --experimental-strip-types <this-skill-dir>/scripts/check-specs.ts init --root "$PWD"
    ```
 2. Read ground-truth inputs thoroughly:
-   - In **Brownfield Mode**: inspect `git status` and `git diff`, **and** read the complete externally observable contract surface of impacted modules (not just changed lines):
+   - In **Brownfield Mode**: if `.git` is present, inspect `git status` and `git diff`; if `.git` is absent (e.g., a standalone folder or temp scratch directory), inspect the project's source files, templates/assets, build manifests, and existing tests directly. In both cases, read the complete externally observable contract surface of impacted modules (not just changed lines):
      - Exported entrypoints, server/CLI factories, and runtime/environment configuration.
      - Route/command registrations, HTTP methods, path/query parameters, and header/auth/context extractors (including required vs. optional headers and default values).
      - Request parsers, schema validators, accepted enum/format/metric literals, and external input format parsers (e.g., CSV column headers, delimiters, timestamp/numeric formats).
      - Response serializers, exact JSON envelope shapes and key casing, HTTP/exit status code mappings (create vs. idempotent replay vs. validation/auth/not-found/conflict errors), and error payload formats.
      - Observable state/concurrency guarantees (e.g., idempotency keys, transactional/lock behavior under concurrent requests, temporal/versioning boundaries, isolation rules across all endpoints) and existing test suites/fixtures.
+   - **Discover session transcripts automatically**: check `inputs/session.jsonl` first; if absent, look for Pi session logs for the current working directory under `~/.pi/agent/sessions/--<cwd-with-leading-slash-stripped-and-slashes-replaced-by-dashes>--/*.jsonl` (for example `/tmp/foo` → `~/.pi/agent/sessions/--tmp-foo--/`). Read them (when accessible inside the current sandbox) for design rationale, rejected alternatives (`Anti-Specs`), and settled decisions (`docs/decisions.jsonl`).
    - In **Trace-First Mode**: read PR commentary, alignment session transcripts, verified fixtures, and runtime escalation logs.
    - Read `docs/INDEX.md` (including `## Glossary`), impacted packs under `docs/specs/`, recent lines of `docs/decisions.jsonl`, and active rules:
      ```bash
@@ -73,6 +75,7 @@ Attach optional high-signal fields whenever present:
 
 Apply the **Observable Contract Principle** across every pack under `docs/specs/<domain>/<pack>.md`:
 - **Omit private internals**: do not couple specs to private helper names, internal file layouts, or unexposed implementation details.
+- **Keep behavioral contracts language-agnostic by default**: describe *what* the program does at its external boundaries (CLI flags, executable/entrypoint path, HTTP routes, SSE/polling behavior, JSON/NDJSON schemas, exit codes, UI views, env vars) so a cold rebuild can succeed in any language/runtime unless the user explicitly requires a specific implementation language. Isolate reference-implementation compiler/toolchain details (e.g., pinned compiler versions, stdlib effect APIs, build tool tasks) strictly in a Tier 2 `## World Assumptions` section, never as Tier 0/1 mandates that block polyglot rebuilds.
 - **State observable contracts verbatim**: never paraphrase public interface identifiers into vague prose. Exact exported signatures, HTTP methods & paths, header names, query parameters, request/response JSON keys (explicitly noting casing such as `snake_case` vs. `camelCase` when they differ), enum/discriminator literals, required vs. optional fields and defaults, status codes for each outcome, response envelopes, units/precision, and external input schemas are part of the public contract and must be stated unambiguously.
 - **Split packs rather than compressing away contracts**: keep each pack cohesive and focused (no numeric prefixes; state each fact once). When a subsystem spans multiple distinct endpoints or workflows, split into cohesive domain packs under `docs/specs/<domain>/` so every observable contract remains crisp and complete without bloating a single pack.
 
@@ -136,4 +139,8 @@ When running interactively (skip only when the user pre-authorized immediate wri
    ```bash
    node --experimental-strip-types <this-skill-dir>/scripts/check-specs.ts validate --root "$PWD"
    ```
-4. Inform the user that any modified rule text requires a fresh `spec-verify` pass (prior waivers expire on rule edits).
+4. Emit the single-file cold-rebuild bundle:
+   ```bash
+   node --experimental-strip-types <this-skill-dir>/scripts/check-specs.ts bundle --root "$PWD" > SPEC_BUNDLE.md
+   ```
+5. Inform the user that any modified rule text requires a fresh `spec-verify` pass (prior waivers expire on rule edits).
